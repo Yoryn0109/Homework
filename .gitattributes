@@ -1,0 +1,4 @@
+# 统一换行符：Windows 的 .bat 必须是 CRLF，否则 cmd 会解析错乱
+* text=auto
+*.bat text eol=crlf
+*.png binary

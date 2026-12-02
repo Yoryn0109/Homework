@@ -40,24 +40,24 @@ from src.core.complement import (  # noqa: E402
     value_range,
 )
 
-# ---------------------------------------------------------------- 配色
-BG = "#F2F5FA"          # 页面背景
+# ---------------------------------------------------------------- 配色（黑白）
+BG = "#F4F4F4"          # 页面背景（浅灰）
 CARD = "#FFFFFF"        # 卡片背景
-BORDER = "#E3E9F2"      # 卡片描边
-LINE = "#D8E1EE"        # 输入框描边
-TEXT = "#0F172A"        # 主文字
-BODY = "#334155"        # 正文
-MUTED = "#64748B"       # 次要文字
-PRIMARY = "#2563EB"     # 主色
-PRIMARY_DARK = "#1D4ED8"
-OK = "#15803D"
-OK_BG = "#E8F8EC"
-DANGER = "#B91C1C"
-DANGER_BG = "#FDECEC"
-WARN = "#C2740B"
-SOFT = "#F3F6FB"
-SEG = "#EEF2F9"         # 未选中分段按钮
-SEG_HOVER = "#E3E9F5"
+BORDER = "#DEDEDE"      # 卡片描边
+LINE = "#D2D2D2"        # 输入框描边
+TEXT = "#111111"        # 主文字
+BODY = "#2B2B2B"        # 正文
+MUTED = "#6E6E6E"       # 次要文字
+PRIMARY = "#111111"     # 主色（黑）
+PRIMARY_DARK = "#000000"
+OK = "#1A1A1A"
+OK_BG = "#F0F0F0"
+DANGER = "#FAFAFA"
+DANGER_BG = "#111111"
+WARN = "#111111"
+SOFT = "#F0F0F0"
+SEG = "#EDEDED"         # 未选中分段按钮
+SEG_HOVER = "#DCDCDC"
 
 # 字体（字号用磅值，DPI 感知后由 Tk 按真实 DPI 换算）
 FONT_UI = ("Microsoft YaHei UI", 10)
@@ -111,9 +111,9 @@ class NumberStepper(tk.Frame):
         self.minus.pack(side="left")
         self.entry = tk.Entry(
             self, textvariable=var, width=6, font=FONT_MONO, justify="center",
-            bd=0, relief="flat", bg="#F8FAFC", fg=TEXT, insertbackground=TEXT,
+            bd=0, relief="flat", bg="#F7F7F7", fg=TEXT, insertbackground=TEXT,
             highlightthickness=1, highlightbackground=LINE,
-            highlightcolor=PRIMARY, disabledbackground="#F8FAFC")
+            highlightcolor=PRIMARY, disabledbackground="#F7F7F7")
         self.entry.pack(side="left", ipady=self._px(3), padx=self._px(3))
         self.plus = self._arrow("+", 1)
         self.plus.pack(side="left")
@@ -224,7 +224,7 @@ class BitCanvas(tk.Canvas):
             if row.kind == "line":
                 mid = y + self.line_h // 2
                 self.create_line(x_of(0), mid, x_of(max_len - 1) + cell_w, mid,
-                                 fill="#94A3B8", width=max(1, self._px(2)))
+                                 fill="#111111", width=max(1, self._px(2)))
                 y += self.line_h
                 continue
             if not row.bits:
@@ -243,14 +243,14 @@ class BitCanvas(tk.Canvas):
                 x = x_of(col)
                 center = x + cell_w // 2
                 if row.kind == "carry":
-                    # 进位行只画数字，有进位画橙色，没有进位画浅灰
+                    # 进位行只画数字：有进位是黑的，没有是浅灰
                     self.create_text(center, cy, text=ch,
                                      font=("Consolas", -digit_px, "bold"),
-                                     fill=WARN if ch == "1" else "#CBD5E1")
+                                     fill=WARN if ch == "1" else "#BFBFBF")
                     if i in row.marks:
                         r = cell_w // 2 + self._px(3)
                         self.create_oval(center - r, cy - r, center + r, cy + r,
-                                         outline="#F0A32B", width=max(1, self._px(2)))
+                                         outline="#111111", width=max(1, self._px(2)))
                     continue
                 fill, outline, fg = self._cell_style(row, i)
                 self.create_rectangle(x, y, x + cell_w, y + self.cell_h,
@@ -269,14 +269,19 @@ class BitCanvas(tk.Canvas):
 
     @staticmethod
     def _cell_style(row, index):
-        """返回 (填充色, 描边色, 文字色)。"""
+        """返回 (填充色, 描边色, 文字色)。
+
+        黑白设计里没有颜色可用，靠「明度 + 边框粗细 + 字重」区分三种位：
+        普通位（白底细边）、符号位（浅灰底黑边）、重点位（深灰底），
+        结果行反白（黑底白字），一眼就能看出那是答案。
+        """
         if index in row.marks:
-            return "#FDF3D7", "#EFC96B", "#8A5A00"
+            return "#CFCFCF", "#6E6E6E", "#111111"
         if row.kind == "result":
-            return OK_BG, "#A7E0B8", "#14532D"
+            return "#111111", "#111111", "#FFFFFF"
         if index < max(1, row.head):
-            return "#E4EEFD", "#BBD3F7", "#1D4ED8"
-        return "#F4F7FC", "#DFE7F3", "#1E293B"
+            return "#EBEBEB", "#111111", "#111111"
+        return "#FFFFFF", "#D5D5D5", "#1A1A1A"
 
 
 # ======================================================================
@@ -357,7 +362,7 @@ class ComplementApp(tk.Tk):
     def _segment(self, parent, text, command, width=None):
         button = tk.Button(parent, text=text, font=FONT_UI, bd=0, relief="flat",
                            padx=self._px(10), pady=self._px(5), bg=SEG,
-                           fg="#475569", activebackground=SEG_HOVER,
+                           fg="#3A3A3A", activebackground=SEG_HOVER,
                            activeforeground=TEXT, cursor="hand2", takefocus=0,
                            command=command)
         if width:
@@ -370,7 +375,7 @@ class ComplementApp(tk.Tk):
                              activebackground=PRIMARY_DARK,
                              activeforeground="white")
         else:
-            button.configure(bg=SEG, fg="#475569",
+            button.configure(bg=SEG, fg="#3A3A3A",
                              activebackground=SEG_HOVER, activeforeground=TEXT)
 
     def _build_controls(self):
@@ -416,7 +421,8 @@ class ComplementApp(tk.Tk):
                                  pady=self._px(7), bg=PRIMARY, fg="white",
                                  cursor="hand2", takefocus=0,
                                  activebackground=PRIMARY_DARK,
-                                 activeforeground="white", command=self.compute)
+                                 activeforeground="white",
+                                 command=lambda: self.compute(autoplay=True))
         self.btn_run.pack(side="left")
         self.btn_run.bind("<Enter>", lambda _e: self.btn_run.configure(bg=PRIMARY_DARK))
         self.btn_run.bind("<Leave>", lambda _e: self.btn_run.configure(bg=PRIMARY))
@@ -472,7 +478,7 @@ class ComplementApp(tk.Tk):
                  pady=(self._px(8), self._px(6)))
         buttons = [
             ("◂ 上一步", self.prev_step, None),
-            ("下一步 ▸", self.next_step, self._px(8)),
+            ("下一步 ▸", self.manual_next, self._px(8)),
             ("▶ 自动播放", self.toggle_play, self._px(8)),
             ("跳到结果 ⇥", self.jump_end, None),
         ]
@@ -482,7 +488,7 @@ class ComplementApp(tk.Tk):
                                padx=self._px(16), pady=self._px(6), bg=CARD,
                                fg=BODY, cursor="hand2", takefocus=0,
                                highlightthickness=1, highlightbackground=BORDER,
-                               disabledforeground="#B6C2D2",
+                               disabledforeground="#B0B0B0",
                                activebackground=SOFT, activeforeground=TEXT,
                                command=command)
             button.pack(side="left", padx=(gap or 0, 0))
@@ -556,7 +562,12 @@ class ComplementApp(tk.Tk):
                 var.set(str(hi))
 
     # ------------------------------------------------------------ 计算与刷新
-    def compute(self):
+    def compute(self, autoplay=False):
+        """读输入、算一遍、回到第 1 步。
+
+        autoplay=True 时（点“开始演示”）算完立刻自动播放一遍，
+        这样即使输入没变、画面和刚才一模一样，点击也有明确的反馈。
+        """
         try:
             a = int(self.a_var.get().strip())
             b = int(self.b_var.get().strip())
@@ -572,6 +583,8 @@ class ComplementApp(tk.Tk):
         self.index = 0
         self.stop_play()
         self.refresh()
+        if autoplay:
+            self.start_play()
 
     def refresh(self):
         solution = self.solution
@@ -613,9 +626,9 @@ class ComplementApp(tk.Tk):
             if i == self.index:
                 radius, color = self._px(5), PRIMARY
             elif i < self.index:
-                radius, color = self._px(4), "#93C5FD"
+                radius, color = self._px(4), "#9A9A9A"
             else:
-                radius, color = self._px(4), "#CBD5E1"
+                radius, color = self._px(4), "#D5D5D5"
             cy = self._px(7)
             self.dots.create_oval(x - radius, cy - radius, x + radius, cy + radius,
                                   fill=color, outline="")
@@ -646,11 +659,11 @@ class ComplementApp(tk.Tk):
         if solution.overflow:
             tail = "　　⚠ {}：真实结果 {} 超出 {} ~ {}".format(
                 solution.overflow_kind, solution.true_result, lo, hi)
-            self.result_bar.configure(bg=DANGER_BG, highlightbackground="#F3B9B9")
+            self.result_bar.configure(bg=DANGER_BG, highlightbackground="#111111")
             self.result_label.configure(bg=DANGER_BG, fg=DANGER, text=head + tail)
         else:
             tail = "　　✓ 未溢出（结果落在 {} ~ {} 之内）".format(lo, hi)
-            self.result_bar.configure(bg=OK_BG, highlightbackground="#A7E0B8")
+            self.result_bar.configure(bg=OK_BG, highlightbackground="#CFCFCF")
             self.result_label.configure(bg=OK_BG, fg=OK, text=head + tail)
 
     # ------------------------------------------------------------ 翻页
@@ -665,6 +678,11 @@ class ComplementApp(tk.Tk):
             self.index += 1
             self.refresh()
 
+    def manual_next(self):
+        """用户手动点“下一步”：先停下自动播放，避免和定时器抢着翻页。"""
+        self.stop_play()
+        self.next_step()
+
     def jump_end(self):
         if self.solution:
             self.stop_play()
@@ -674,7 +692,15 @@ class ComplementApp(tk.Tk):
     def toggle_play(self):
         if self.playing:
             self.stop_play()
-            return
+        else:
+            self.start_play()
+
+    def start_play(self):
+        """从当前步骤开始自动播放（已经在最后一步就从头放）。
+
+        先停一拍再前进，这样点了“开始演示”之后第 1 步能看清楚，
+        而不是一闪而过直接跳到第 2 步。
+        """
         if self.solution is None:
             return
         if self.index >= len(self.solution.steps) - 1:
@@ -682,16 +708,20 @@ class ComplementApp(tk.Tk):
             self.refresh()
         self.playing = True
         self.btn_play.configure(text="⏸ 暂停")
-        self._play_tick()
+        self._schedule_tick()
+
+    def _schedule_tick(self):
+        self._after_id = self.after(1800, self._play_tick)
 
     def _play_tick(self):
+        self._after_id = None
         if not self.playing:
             return
         if self.index >= len(self.solution.steps) - 1:
             self.stop_play()
             return
         self.next_step()
-        self._after_id = self.after(1800, self._play_tick)
+        self._schedule_tick()
 
     def stop_play(self):
         self.playing = False
