@@ -15,7 +15,7 @@
     然后按实际缩放比例（scale）重算所有像素尺寸，让界面直接以物理像素绘制，
     并且画布里的坐标全部取整，避免半像素导致的锯齿。
 """
-# 界面主框架：顶部输入区、中部讲解区、下方位串画布、底部操作条 
+
 from __future__ import annotations
 
 import ctypes
@@ -148,7 +148,6 @@ class NumberStepper(tk.Frame):
 # ======================================================================
 # 位串画布：把一行行 BitRow 画成带高亮的方格
 # ======================================================================
-# BitCanvas：逐位绘制位串，符号位/结果位/进位位分色高亮，溢出位单独标出
 class BitCanvas(tk.Canvas):
     """专门用来画补码位串的 Canvas。
 
@@ -292,8 +291,6 @@ class ComplementApp(tk.Tk):
     """补码加减法模拟器主窗口。"""
 
     def __init__(self):
-# 高 DPI 感知：按实际缩放比例重算像素尺寸，避免文字和方格边缘发虚
-
         enable_dpi_awareness()
         super().__init__()
 
@@ -382,7 +379,6 @@ class ComplementApp(tk.Tk):
                              activebackground=SEG_HOVER, activeforeground=TEXT)
 
     def _build_controls(self):
-# 黑白高对比配色：卡片底用 CARD，主按钮 PRIMARY，分段按钮用 SEG，文字 BODY/TEXT
         card = tk.Frame(self, bg=CARD, highlightbackground=BORDER,
                         highlightthickness=1)
         card.pack(fill="x", padx=self._px(22), pady=(0, self._px(10)))
