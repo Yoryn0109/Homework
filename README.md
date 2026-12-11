@@ -43,7 +43,6 @@ python src/ui/app.py
 > 安装第一步记得勾选 **Add python.exe to PATH**。
 
 ## 界面预览
-## 📸 界面预览
 ![求补过程](docs/screenshot-1-complement.png)
 
 ![竖式相加](docs/screenshot-2-vertical.png)
