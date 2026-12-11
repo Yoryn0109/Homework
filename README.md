@@ -8,6 +8,14 @@
 
 只用 Python 标准库（`tkinter`），**不需要安装任何第三方依赖**。
 
+## 核心功能
+- **分步演示**：将复杂的补码计算拆分为 6 个步骤，直观展示底层逻辑。
+- **溢出判断**：支持三种溢出情况的自动检测与高亮提示。
+- **零依赖**：纯 Python 标准库实现，开箱即用，无需配置复杂环境。
+
+## 技术栈
+- **开发语言**：Python 3.8+
+- **GUI 框架**：Tkinter (Python 内置标准库)
 ## 快速开始
 
 环境要求：Python 3.8 及以上（Windows / macOS / Linux 均可，Windows 自带 tkinter）。
@@ -35,7 +43,6 @@ python src/ui/app.py
 > 安装第一步记得勾选 **Add python.exe to PATH**。
 
 ## 界面预览
-
 ![求补过程](docs/screenshot-1-complement.png)
 
 ![竖式相加](docs/screenshot-2-vertical.png)
@@ -43,6 +50,8 @@ python src/ui/app.py
 ![溢出判断](docs/screenshot-3-overflow.png)
 
 ![结果与溢出提示](docs/screenshot-4-result.png)
+
+>  **提示**：如上图所示，左侧为输入区，右侧为分步计算过程展示区。点击“开始演示”后，程序会自动高亮当前正在计算的步骤。
 
 ## 六个演示步骤
 
