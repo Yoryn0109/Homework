@@ -43,7 +43,7 @@ python src/ui/app.py
 > 安装第一步记得勾选 **Add python.exe to PATH**。
 
 ## 界面预览
-
+## 📸 界面预览
 ![求补过程](docs/screenshot-1-complement.png)
 
 ![竖式相加](docs/screenshot-2-vertical.png)
@@ -51,6 +51,8 @@ python src/ui/app.py
 ![溢出判断](docs/screenshot-3-overflow.png)
 
 ![结果与溢出提示](docs/screenshot-4-result.png)
+
+>  **提示**：如上图所示，左侧为输入区，右侧为分步计算过程展示区。点击“开始演示”后，程序会自动高亮当前正在计算的步骤。
 
 ## 六个演示步骤
 
