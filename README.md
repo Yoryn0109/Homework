@@ -115,7 +115,7 @@ python -m unittest discover -s tests -v
 
 ## 团队分工
 
-各阶段的交付内容见[分工与计划](Project_Requirements_and_Design.md#六分工与计划)。
+各阶段的交付内容见[分工与计划](Project_Requirements_and_Design.md#六分工与计划)。四张界面截图的恢复过程见 [Git 冲突处理记录](Project_Requirements_and_Design.md#git-冲突处理记录)。
 
 | 成员 | 工作分支 | 负责内容 |
 | --- | --- | --- |
