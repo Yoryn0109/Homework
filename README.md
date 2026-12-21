@@ -13,6 +13,9 @@
 环境要求：Python 3.8 及以上（Windows / macOS / Linux 均可，Windows 自带 tkinter）。
 
 ```bash
+git clone https://github.com/Yoryn0109/Homework.git
+cd Homework
+python main.py
 # 1. 克隆仓库
 git clone <你的仓库地址>
 cd 补码加减法运算模拟器
