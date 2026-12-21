@@ -15,6 +15,8 @@
     然后按实际缩放比例（scale）重算所有像素尺寸，让界面直接以物理像素绘制，
     并且画布里的坐标全部取整，避免半像素导致的锯齿。
 """
+# 界面分四块：顶部输入区 / 中部讲解区 / 下方位串画布 / 底部操作条
+# 所有绘制坐标经 _px() 按缩放比例取整，避免高分屏锯齿
 
 from __future__ import annotations
 
@@ -40,32 +42,116 @@ from src.core.complement import (  # noqa: E402
     value_range,
 )
 
-# ---------------------------------------------------------------- 配色（黑白）
-BG = "#F4F4F4"          # 页面背景（浅灰）
-CARD = "#FFFFFF"        # 卡片背景
-BORDER = "#DEDEDE"      # 卡片描边
-LINE = "#D2D2D2"        # 输入框描边
-TEXT = "#111111"        # 主文字
-BODY = "#2B2B2B"        # 正文
-MUTED = "#6E6E6E"       # 次要文字
-PRIMARY = "#111111"     # 主色（黑）
-PRIMARY_DARK = "#000000"
-OK = "#1A1A1A"
-OK_BG = "#F0F0F0"
-DANGER = "#FAFAFA"
-DANGER_BG = "#111111"
-WARN = "#111111"
-SOFT = "#F0F0F0"
-SEG = "#EDEDED"         # 未选中分段按钮
-SEG_HOVER = "#DCDCDC"
+# 浅色界面与语义色
+BG = "#F2F3F7"
+CARD = "#FFFFFF"
+TEXT = "#191B22"
+BODY = "#353945"
+MUTED = "#626A7B"
+PRIMARY = "#0068DB"
+PRIMARY_DARK = "#0056B8"
+SOFT = "#EDF4FF"
+LINE = "#DDE2EB"
+SEG = "#F0F1F5"
+SEG_HOVER = "#E3E7EE"
+OK, OK_BG = "#116546", "#E0F6EB"
+DANGER, DANGER_BG = "#AB371F", "#FFEBE6"
+WARN = "#AE5700"
+UI = {"darwin": "PingFang SC", "win32": "Microsoft YaHei UI"}.get(sys.platform, "sans-serif")
+MONO = "Menlo" if sys.platform == "darwin" else "Consolas"
+FONT_UI = (UI, 10)
+FONT_UI_BOLD = (UI, 10, "bold")
+FONT_SMALL = (UI, 9)
+FONT_TITLE = (UI, 18, "bold")
+FONT_STEP = (UI, 13, "bold")
+FONT_MONO = (MONO, 12)
 
-# 字体（字号用磅值，DPI 感知后由 Tk 按真实 DPI 换算）
-FONT_UI = ("Microsoft YaHei UI", 10)
-FONT_UI_BOLD = ("Microsoft YaHei UI", 10, "bold")
-FONT_SMALL = ("Microsoft YaHei UI", 9)
-FONT_TITLE = ("Microsoft YaHei UI", 17, "bold")
-FONT_STEP = ("Microsoft YaHei UI", 12, "bold")
-FONT_MONO = ("Consolas", 11)
+
+def rounded(canvas, x, y, w, h, radius, fill):
+    r = min(radius, w / 2, h / 2)
+    return canvas.create_polygon(
+        x+r,y, x+w-r,y, x+w,y, x+w,y+r, x+w,y+h-r, x+w,y+h,
+        x+w-r,y+h, x+r,y+h, x,y+h, x,y+h-r, x,y+r, x,y,
+        smooth=True, splinesteps=16, fill=fill, outline="")
+
+
+class Panel(tk.Canvas):
+    """用画布绘制圆角底色，内部控件由 pack 排版。"""
+    def __init__(self, parent, radius, color=CARD):
+        super().__init__(parent, bg=parent["bg"], highlightthickness=0, bd=0)
+        self.radius, self.color = radius, color
+        self.bind("<Configure>", self.repaint)
+
+    def repaint(self, event=None):
+        self.delete("all")
+        rounded(self, 0, 0, self.winfo_width(), self.winfo_height(),
+                self.radius, self.color)
+
+
+class Action(tk.Canvas):
+    """支持键盘焦点、禁用和选中状态的圆角按钮。"""
+    def __init__(self, parent, text, command, width, height, scale, style="plain"):
+        self.scale, self.caption, self.command = scale, text, command
+        self.style, self.active, self.hover = style, False, False
+        background = parent.color if isinstance(parent, Panel) else parent["bg"]
+        super().__init__(parent, width=round(width*scale), height=round(height*scale),
+                         bd=0, bg=background, highlightthickness=0, takefocus=1,
+                         cursor="hand2")
+        self.bind("<Configure>", self.draw)
+        self.bind("<Enter>", lambda e: self.highlight(True))
+        self.bind("<Leave>", lambda e: self.highlight(False))
+        self.bind("<FocusIn>", self.draw)
+        self.bind("<FocusOut>", self.draw)
+        self.bind("<ButtonRelease-1>", self._release)
+        self.bind("<Return>", self.invoke)
+        self.bind("<space>", self.invoke)
+
+    def _release(self, event):
+        if 0 <= event.x < self.winfo_width() and 0 <= event.y < self.winfo_height():
+            self.invoke()
+
+    def highlight(self, value):
+        self.hover = value
+        self.draw()
+
+    def invoke(self, event=None):
+        if self["state"] != "disabled":
+            self.winfo_toplevel().focus_set()
+            self.command()
+        return "break"
+
+    def paint(self, active=None, enabled=None, text=None):
+        if active is not None:
+            self.active = active
+        if enabled is not None:
+            self.configure(state="normal" if enabled else "disabled",
+                           cursor="hand2" if enabled else "arrow", takefocus=int(enabled))
+        if text is not None:
+            self.caption = text
+        self.draw()
+
+    def draw(self, event=None):
+        self.delete("all")
+        w, h = self.winfo_width(), self.winfo_height()
+        if w < 2 or h < 2:
+            return
+        colors = {"plain": (CARD, SOFT, BODY), "blue": (PRIMARY, PRIMARY_DARK, CARD),
+                  "link": (self["bg"], "#DFEAFE", PRIMARY),
+                  "segment": (SEG, SEG_HOVER, BODY), "step": (CARD, SEG, MUTED)}
+        base, hover, fg = colors[self.style]
+        if self.active:
+            base = hover = CARD if self.style == "segment" else SOFT
+            fg = PRIMARY
+        if self["state"] == "disabled":
+            fg, hover = "#9CA3B1", base
+        inset = 0
+        if self.focus_get() == self:
+            rounded(self, 0, 0, w, h, 10*self.scale, PRIMARY)
+            inset = round(2*self.scale)
+        rounded(self, inset, inset, w-2*inset, h-2*inset, 9*self.scale,
+                hover if self.hover else base)
+        font = FONT_UI_BOLD if self.active or self.style == "blue" else FONT_UI
+        self.create_text(w//2, h//2, text=self.caption, font=font, fill=fg)
 
 
 def enable_dpi_awareness():
@@ -87,10 +173,6 @@ def enable_dpi_awareness():
 # ======================================================================
 # 小工具控件
 # ======================================================================
-def hover_bind(widget, normal, active):
-    """给按钮加悬停变色。"""
-    widget.bind("<Enter>", lambda _e: widget.configure(bg=active))
-    widget.bind("<Leave>", lambda _e: widget.configure(bg=normal))
 
 
 class NumberStepper(tk.Frame):
@@ -110,11 +192,11 @@ class NumberStepper(tk.Frame):
         self.minus = self._arrow("−", -1)
         self.minus.pack(side="left")
         self.entry = tk.Entry(
-            self, textvariable=var, width=6, font=FONT_MONO, justify="center",
-            bd=0, relief="flat", bg="#F7F7F7", fg=TEXT, insertbackground=TEXT,
+            self, textvariable=var, width=11, font=FONT_MONO, justify="center",
+            bd=0, relief="flat", bg="#FFFFFF", fg=TEXT, insertbackground=TEXT,
             highlightthickness=1, highlightbackground=LINE,
-            highlightcolor=PRIMARY, disabledbackground="#F7F7F7")
-        self.entry.pack(side="left", ipady=self._px(3), padx=self._px(3))
+            highlightcolor=PRIMARY, disabledbackground="#FFFFFF")
+        self.entry.pack(side="left", ipady=self._px(4), padx=self._px(4))
         self.plus = self._arrow("+", 1)
         self.plus.pack(side="left")
 
@@ -122,14 +204,8 @@ class NumberStepper(tk.Frame):
         return int(round(value * self.scale))
 
     def _arrow(self, text, direction):
-        button = tk.Button(
-            self, text=text, font=FONT_UI_BOLD, bd=0, relief="flat",
-            width=1, padx=self._px(6), pady=self._px(2), bg=SOFT, fg=BODY,
-            activebackground=SEG_HOVER, activeforeground=TEXT,
-            cursor="hand2", takefocus=0,
-            command=lambda: self.bump(direction))
-        hover_bind(button, SOFT, SEG_HOVER)
-        return button
+        return Action(self, text, lambda: self.bump(direction), 25, 32, self.scale, "link")
+
 
     def bump(self, direction):
         """点一次加/减 step，并夹在本位宽的表示范围内。"""
@@ -140,6 +216,7 @@ class NumberStepper(tk.Frame):
         value += direction * self.step
         value = max(self.lo, min(self.hi, value))
         self.var.set(str(value))
+        self.winfo_toplevel().compute()
 
     def set_range(self, lo, hi):
         self.lo, self.hi = lo, hi
@@ -149,25 +226,14 @@ class NumberStepper(tk.Frame):
 # 位串画布：把一行行 BitRow 画成带高亮的方格
 # ======================================================================
 class BitCanvas(tk.Canvas):
-    """专门用来画补码位串的 Canvas。
-
-    每一行从左到右画格子，每 4 位（一个十六进制半字节）加宽一点间距；
-    符号位列用蓝色、结果行用绿色、重点列用琥珀色，进位行只画数字不画格子。
-
-    所有坐标都取整，格子用直角矩形（Tk 的画布不做抗锯齿，
-    圆角反而会露出阶梯状的毛刺，直角 + 像素对齐最干净）。
-    """
+    """绘制定长位串，按四位分组，右对齐进位和加数。"""
 
     def __init__(self, master, scale=1.0, **kwargs):
         super().__init__(master, bg=CARD, bd=0, highlightthickness=0, **kwargs)
         self.scale = scale
-        self.cell_h = self._px(34)
-        self.row_h = self._px(48)
-        self.line_h = self._px(22)
-        self.label_w = self._px(172)
-        self.gap = self._px(7)
-        self.nibble_extra = self._px(13)
+        self.label_w = self._px(180)
         self._step = None
+        self._label_font = tkfont.Font(font=FONT_UI_BOLD)
         self._note_font = tkfont.Font(font=FONT_SMALL)
         self.bind("<Configure>", self._on_configure)
 
@@ -193,7 +259,9 @@ class BitCanvas(tk.Canvas):
         max_len = max((len(r.bits) for r in rows), default=8) or 8
 
         nib_count = max(0, (max_len - 1) // 4)
-        avail = width - self.label_w - self._px(24)
+        self.gap = self._px(3 if max_len > 17 else 6)
+        self.nibble_extra = self._px(6 if max_len > 17 else 11)
+        avail = width - self.label_w - self._px(12)
 
         def fit_cell(extra):
             """在预留 extra 像素给行尾注释的前提下，算出格子宽度。"""
@@ -208,23 +276,28 @@ class BitCanvas(tk.Canvas):
         if widest_note and cell_w < self._px(22):
             show_notes = False
             cell_w = fit_cell(0)
-        cell_w = int(max(self._px(14), min(self._px(38), cell_w)))
+        cell_w = int(max(self._px(14), min(self._px(45), cell_w)))
 
         def x_of(col):
             return self.label_w + col * (cell_w + self.gap) \
-                + self.nibble_extra * (col // 4)
+                + self.nibble_extra * (nib_count - (max_len-1-col)//4)
 
-        # 内容整体在画布里垂直居中，窗口拉高时不会全部挤在顶部
-        content_h = sum(self.line_h if r.kind == "line" else self.row_h
-                        for r in rows if r.bits or r.kind == "line")
-        y = max(self._px(10), (self.winfo_height() - content_h) // 2)
+        # 根据可用高度缩放行距，保证溢出判断中的全部位串可见。
+        height = self.winfo_height()
+        lines = sum(r.kind == "line" for r in rows)
+        self.line_h = self._px(12)
+        self.row_h = min(self._px(52), max(1, (height - lines*self.line_h - 4)
+                                            // max(1, len(rows)-lines)))
+        self.cell_h = min(self._px(40), max(1, self.row_h-self._px(5)))
+        content_h = self.line_h*lines + self.row_h*(len(rows)-lines)
+        y = max(1, (height-content_h+self.row_h-self.cell_h)//2)
 
-        digit_px = int(max(self._px(9), min(self._px(15), cell_w * 0.50)))
+        digit_px = int(max(self._px(12), min(self._px(18), cell_w * 0.78)))
         for row in rows:
             if row.kind == "line":
                 mid = y + self.line_h // 2
                 self.create_line(x_of(0), mid, x_of(max_len - 1) + cell_w, mid,
-                                 fill="#111111", width=max(1, self._px(2)))
+                                 fill="#9DA9BA", width=max(1, self._px(2)))
                 y += self.line_h
                 continue
             if not row.bits:
@@ -233,8 +306,12 @@ class BitCanvas(tk.Canvas):
 
             cy = y + self.cell_h // 2
             if row.label:
-                self.create_text(self.label_w - self._px(14), cy,
-                                 text=row.label, anchor="e",
+                label = row.label
+                if row.kind == "result" and self._label_font.measure(label) > self.label_w-self._px(20):
+                    # 完整算式已在标题栏显示，长操作数不挤占位串空间。
+                    label = "结果补码"
+                self.create_text(self.label_w - self._px(16), cy,
+                                 text=label, anchor="e",
                                  font=FONT_UI_BOLD, fill=BODY)
 
             offset = max_len - len(row.bits)      # 右侧对齐
@@ -243,21 +320,21 @@ class BitCanvas(tk.Canvas):
                 x = x_of(col)
                 center = x + cell_w // 2
                 if row.kind == "carry":
-                    # 进位行只画数字：有进位是黑的，没有是浅灰
+                    # 强调非零进位
                     self.create_text(center, cy, text=ch,
-                                     font=("Consolas", -digit_px, "bold"),
-                                     fill=WARN if ch == "1" else "#BFBFBF")
+                                     font=(MONO, -digit_px, "bold"),
+                                     fill=WARN if ch == "1" else "#8591A3")
                     if i in row.marks:
-                        r = cell_w // 2 + self._px(3)
+                        r = min(cell_w, self.cell_h) // 2
                         self.create_oval(center - r, cy - r, center + r, cy + r,
-                                         outline="#111111", width=max(1, self._px(2)))
+                                         outline=WARN, width=max(1, self._px(2)))
                     continue
-                fill, outline, fg = self._cell_style(row, i)
-                self.create_rectangle(x, y, x + cell_w, y + self.cell_h,
-                                      fill=fill, outline=outline, width=1)
+                fill, fg = self._cell_style(row, i)
+                rounded(self, x, y, cell_w, self.cell_h, self._px(7), fill)
+
                 self.create_text(
                     center, cy, text=ch,
-                    font=("Consolas", -digit_px,
+                    font=(MONO, -digit_px,
                           "bold" if i < max(1, row.head) else "normal"),
                     fill=fg)
 
@@ -267,26 +344,21 @@ class BitCanvas(tk.Canvas):
                                  font=FONT_SMALL, fill=MUTED)
             y += self.row_h
 
+        bounds = self.bbox("all")
+        if bounds:
+            self.move("all", (width - bounds[0] - bounds[2]) // 2, 0)
+
     @staticmethod
     def _cell_style(row, index):
-        """返回 (填充色, 描边色, 文字色)。
-
-        黑白设计里没有颜色可用，靠「明度 + 边框粗细 + 字重」区分三种位：
-        普通位（白底细边）、符号位（浅灰底黑边）、重点位（深灰底），
-        结果行反白（黑底白字），一眼就能看出那是答案。
-        """
         if index in row.marks:
-            return "#CFCFCF", "#6E6E6E", "#111111"
+            return "#FFE2AC", WARN
         if row.kind == "result":
-            return "#111111", "#111111", "#FFFFFF"
-        if index < max(1, row.head):
-            return "#EBEBEB", "#111111", "#111111"
-        return "#FFFFFF", "#D5D5D5", "#1A1A1A"
+            return "#DDF6EB", OK
+        if index == 0 or (index == 1 and ("双符号位" in row.label or row.bits.startswith(" "))):
+            return "#DCEBFF", PRIMARY
+        return "#F0F3F8", TEXT
 
 
-# ======================================================================
-# 主窗口
-# ======================================================================
 class ComplementApp(tk.Tk):
     """补码加减法模拟器主窗口。"""
 
@@ -294,7 +366,8 @@ class ComplementApp(tk.Tk):
         enable_dpi_awareness()
         super().__init__()
 
-        self.scale = self._detect_scale()
+        self.scale = min(self._detect_scale(), self.winfo_screenwidth()/1040,
+                         self.winfo_screenheight()/760)
         try:
             # 让磅值字号与下面按 scale 换算的像素尺寸保持同一比例
             self.tk.call("tk", "scaling", self.scale * 96.0 / 72.0)
@@ -303,10 +376,10 @@ class ComplementApp(tk.Tk):
 
         self.title("补码加减法运算模拟器 | 计算机导论综合实验")
         # 小屏幕（1366×768 一类）上不要让窗口超出屏幕
-        width = min(self._px(1040), self.winfo_screenwidth() - self._px(24))
-        height = min(self._px(730), self.winfo_screenheight() - self._px(80))
+        width = min(self._px(1080), self.winfo_screenwidth() - self._px(24))
+        height = min(self._px(760), self.winfo_screenheight() - self._px(80))
         self.geometry("{}x{}".format(width, height))
-        self.minsize(min(self._px(980), width), min(self._px(680), height))
+        self.minsize(min(self._px(1000), width), min(self._px(680), height))
         self.configure(bg=BG)
 
         # 运行时状态
@@ -319,6 +392,8 @@ class ComplementApp(tk.Tk):
 
         self._build()
         self._bind_keys()
+        for var in (self.a_var, self.b_var):
+            var.trace_add("write", self._mark_edited)
         self._sync_ranges()
         self.compute()          # 启动就演示一组默认数据
 
@@ -343,180 +418,147 @@ class ComplementApp(tk.Tk):
         self._build_nav()
         self._build_middle()
 
+    def _action(self, parent, text, command, width, height=34, style="plain"):
+        return Action(parent, text, command, width, height, self.scale, style)
+
     def _build_header(self):
+        px = self._px
         head = tk.Frame(self, bg=BG)
-        head.pack(fill="x", padx=self._px(22), pady=(self._px(14), self._px(8)))
+        head.pack(fill="x", padx=px(24), pady=(px(16), px(14)))
+        icon = tk.Canvas(head, width=px(40), height=px(40), bg=BG, highlightthickness=0)
+        icon.pack(side="left", padx=(0, px(12)))
+        rounded(icon, 0, 0, px(40), px(40), px(12), PRIMARY)
+        for i, char in enumerate("0110"):
+            icon.create_text(px(14+12*(i%2)), px(12+15*(i//2)), text=char,
+                             fill=CARD, font=(MONO, 11, "bold"))
+        tk.Label(head, text="补码加减法模拟器", font=FONT_TITLE,
+                 bg=BG, fg=TEXT).pack(side="left")
+        for label, a, op, b in [("减法转换", 45, OP_SUB, 90),
+                                ("负溢出", -100, OP_ADD, -50),
+                                ("正溢出", 100, OP_ADD, 60)]:
+            self._action(head, label, lambda x=a, o=op, y=b: self._example(x, o, y),
+                         80, 32, "link").pack(side="right")
+        tk.Label(head, text="示例", bg=BG, fg=MUTED, font=FONT_SMALL).pack(side="right")
 
-        accent = tk.Frame(head, bg=PRIMARY, width=self._px(4),
-                          height=self._px(26))
-        accent.pack(side="left", pady=(self._px(4), 0))
-        accent.pack_propagate(False)
-
-        tk.Label(head, text="补码加减法运算模拟器", font=FONT_TITLE,
-                 bg=BG, fg=TEXT).pack(side="left", padx=(self._px(10), 0))
-        tk.Label(head, text="求补过程 · 竖式相加 · 三种溢出判断", font=FONT_SMALL,
-                 bg=BG, fg=MUTED).pack(side="left", padx=(self._px(14), 0),
-                                       pady=(self._px(10), 0))
-
-    # ---------------------------------------------------------- 分段按钮
-    def _segment(self, parent, text, command, width=None):
-        button = tk.Button(parent, text=text, font=FONT_UI, bd=0, relief="flat",
-                           padx=self._px(10), pady=self._px(5), bg=SEG,
-                           fg="#3A3A3A", activebackground=SEG_HOVER,
-                           activeforeground=TEXT, cursor="hand2", takefocus=0,
-                           command=command)
-        if width:
-            button.configure(width=width)
-        return button
-
-    def _paint_segment(self, button, active):
-        if active:
-            button.configure(bg=PRIMARY, fg="white",
-                             activebackground=PRIMARY_DARK,
-                             activeforeground="white")
-        else:
-            button.configure(bg=SEG, fg="#3A3A3A",
-                             activebackground=SEG_HOVER, activeforeground=TEXT)
+    def _example(self, a, op, b):
+        self.bits = 8
+        self._paint_bits()
+        self._sync_ranges()
+        self.a_var.set(str(a))
+        self.b_var.set(str(b))
+        self._set_op(op)
 
     def _build_controls(self):
-        card = tk.Frame(self, bg=CARD, highlightbackground=BORDER,
-                        highlightthickness=1)
-        card.pack(fill="x", padx=self._px(22), pady=(0, self._px(10)))
+        px = self._px
+        card = Panel(self, px(18))
+        card.pack(fill="x", padx=px(22), pady=(0, px(12)))
         row = tk.Frame(card, bg=CARD)
-        row.pack(fill="x", padx=self._px(16), pady=(self._px(13), self._px(4)))
+        row.pack(fill="x", padx=px(20), pady=px(15))
 
-        # 位宽：四个分段按钮
-        tk.Label(row, text="位宽", font=FONT_UI, bg=CARD, fg=BODY).pack(side="left")
+        def field(title):
+            box = tk.Frame(row, bg=CARD)
+            box.pack(side="left", expand=True, fill="x")
+            tk.Label(box, text=title, font=FONT_SMALL, fg=MUTED, bg=CARD,
+                     padx=0).pack(anchor="w", pady=(0, px(5)))
+            return box
+
+        bits_wrap = Panel(field("位宽"), px(10), SEG)
+        bits_wrap.pack(anchor="w")
         self.bits_buttons = {}
-        bits_wrap = tk.Frame(row, bg=CARD)
-        bits_wrap.pack(side="left", padx=(self._px(8), self._px(20)))
         for bits in SUPPORTED_BITS:
-            button = self._segment(bits_wrap, str(bits),
-                                   lambda b=bits: self._set_bits(b), width=2)
-            button.pack(side="left", padx=(0, self._px(3)))
-            self.bits_buttons[bits] = button
+            btn = self._action(bits_wrap, str(bits), lambda b=bits: self._set_bits(b),
+                               40, 30, "segment")
+            btn.pack(side="left", padx=px(2), pady=px(3))
+            self.bits_buttons[bits] = btn
         self._paint_bits()
-
-        # 运算符
-        tk.Label(row, text="运算", font=FONT_UI, bg=CARD, fg=BODY).pack(side="left")
-        self.btn_add = self._segment(row, "A + B", lambda: self._set_op(OP_ADD))
-        self.btn_add.pack(side="left", padx=(self._px(8), self._px(3)))
-        self.btn_sub = self._segment(row, "A − B", lambda: self._set_op(OP_SUB))
-        self.btn_sub.pack(side="left", padx=(0, self._px(20)))
+        ops = Panel(field("运算"), px(10), SEG)
+        ops.pack(anchor="w")
+        self.btn_add = self._action(ops, "A + B", lambda: self._set_op(OP_ADD), 64, 30, "segment")
+        self.btn_sub = self._action(ops, "A − B", lambda: self._set_op(OP_SUB), 64, 30, "segment")
+        for btn in (self.btn_add, self.btn_sub):
+            btn.pack(side="left", padx=px(2), pady=px(3))
         self._set_op(OP_ADD)
-
-        # 操作数
-        tk.Label(row, text="A", font=FONT_UI_BOLD, bg=CARD, fg=BODY).pack(side="left")
-        self.a_var = tk.StringVar(value="-78")
-        self.stepper_a = NumberStepper(row, self.a_var, self.scale)
-        self.stepper_a.pack(side="left", padx=(self._px(8), self._px(14)))
-
-        tk.Label(row, text="B", font=FONT_UI_BOLD, bg=CARD, fg=BODY).pack(side="left")
-        self.b_var = tk.StringVar(value="-49")
-        self.stepper_b = NumberStepper(row, self.b_var, self.scale)
-        self.stepper_b.pack(side="left", padx=(self._px(8), self._px(16)))
-
-        self.btn_run = tk.Button(row, text="开始演示  ▸", font=FONT_UI_BOLD,
-                                 bd=0, relief="flat", padx=self._px(18),
-                                 pady=self._px(7), bg=PRIMARY, fg="white",
-                                 cursor="hand2", takefocus=0,
-                                 activebackground=PRIMARY_DARK,
-                                 activeforeground="white",
-                                 command=lambda: self.compute(autoplay=True))
-        self.btn_run.pack(side="left")
-        self.btn_run.bind("<Enter>", lambda _e: self.btn_run.configure(bg=PRIMARY_DARK))
-        self.btn_run.bind("<Leave>", lambda _e: self.btn_run.configure(bg=PRIMARY))
-
-        # 一行小提示
-        hint = tk.Frame(card, bg=CARD)
-        hint.pack(fill="x", padx=self._px(16), pady=(0, self._px(10)))
-        tk.Label(hint, text="试试：64 + 64（正溢出）　　−100 + (−50)（负溢出）　　"
-                            "45 − 90（减法变加法）　　105 − 20（界内减法）",
-                 font=FONT_SMALL, bg=CARD, fg=MUTED).pack(side="left")
+        self.a_var, self.b_var = tk.StringVar(value="-78"), tk.StringVar(value="-49")
+        self.stepper_a = NumberStepper(field("操作数 A"), self.a_var, self.scale)
+        self.stepper_b = NumberStepper(field("操作数 B"), self.b_var, self.scale)
+        for stepper in (self.stepper_a, self.stepper_b):
+            stepper.pack(anchor="w")
+        self.btn_run = self._action(row, "开始演示", lambda: self.compute(autoplay=True),
+                                    124, 38, "blue")
+        self.btn_run.pack(side="right", anchor="s")
 
     def _build_middle(self):
-        wrap = tk.Frame(self, bg=BG)
-        wrap.pack(fill="both", expand=True, padx=self._px(22))
-
-        # 步骤标题 + 进度点
-        bar = tk.Frame(wrap, bg=BG)
-        bar.pack(fill="x", pady=(0, self._px(6)))
-        self.step_title = tk.Label(bar, text="", font=FONT_STEP, bg=BG, fg=TEXT)
+        px = self._px
+        wrap = Panel(self, px(18))
+        wrap.pack(fill="both", expand=True, padx=px(22))
+        rail = tk.Frame(wrap, bg=CARD)
+        rail.pack(fill="x", padx=px(16), pady=(px(13), px(10)))
+        self.steps_nav = []
+        for i, title in enumerate(("操作数", "求补 A", "求补 B", "竖式相加", "溢出判断", "结果")):
+            button = self._action(rail, f"{i+1}   {title}", lambda n=i: self._go(n),
+                                  100, 34, "step")
+            button.pack(side="left", expand=True, fill="x", padx=px(2))
+            self.steps_nav.append(button)
+        tk.Frame(wrap, height=1, bg=LINE).pack(fill="x", padx=px(22))
+        bar = tk.Frame(wrap, bg=CARD)
+        bar.pack(fill="x", padx=px(24), pady=(px(12), px(4)))
+        self.step_title = tk.Label(bar, font=FONT_STEP, bg=CARD, fg=TEXT)
         self.step_title.pack(side="left")
-        self.dots = tk.Canvas(bar, bg=BG, height=self._px(14),
-                              width=self._px(140), highlightthickness=0)
-        self.dots.pack(side="right", pady=(self._px(3), 0))
+        self.expr = tk.Label(bar, font=FONT_UI_BOLD, bg=CARD, fg=PRIMARY)
+        self.expr.pack(side="right")
+        self.detail = tk.Text(wrap, height=3, wrap="char", font=FONT_UI, bg=CARD,
+                              fg=BODY, bd=0, padx=0, pady=0, spacing3=px(2),
+                              highlightthickness=0, takefocus=0, cursor="arrow")
+        self.detail.bind("<Configure>", self._resize_detail)
+        self.detail.pack(fill="x", padx=px(26))
+        self.canvas = BitCanvas(wrap, scale=self.scale, height=px(230))
+        self.canvas.pack(fill="both", expand=True, padx=px(14), pady=(px(4), px(12)))
 
-        # 讲解文字
-        detail_card = tk.Frame(wrap, bg=CARD, highlightbackground=BORDER,
-                               highlightthickness=1)
-        detail_card.pack(fill="x", pady=(0, self._px(8)))
-        self.detail = tk.Text(detail_card, height=6, wrap="char", font=FONT_UI,
-                              bg=CARD, fg=BODY, bd=0, relief="flat",
-                              padx=self._px(16), pady=self._px(10),
-                              spacing2=self._px(2), spacing3=self._px(3),
-                              highlightthickness=0, insertwidth=0,
-                              cursor="arrow")
-        self.detail.pack(side="left", fill="both", expand=True)
-        self.detail.configure(state="disabled")
-        # 内容比 6 行长时，用滚轮翻看（平时不显示滚动条，界面更干净）
-        self.detail.bind("<MouseWheel>",
-                         lambda e: self.detail.yview_scroll(-1 * (e.delta // 120), "units"))
-
-        # 位串画布（吃掉剩余空间，像一块黑板，内容在中间垂直居中）
-        canvas_card = tk.Frame(wrap, bg=CARD, highlightbackground=BORDER,
-                               highlightthickness=1)
-        canvas_card.pack(fill="both", expand=True)
-        self.canvas = BitCanvas(canvas_card, scale=self.scale,
-                                height=self._px(238))
-        self.canvas.pack(fill="both", expand=True,
-                         padx=self._px(2), pady=self._px(2))
+    def _go(self, index):
+        if self.solution:
+            self.stop_play()
+            self.index = index
+            self.refresh()
 
     def _build_nav(self):
+        px = self._px
         bar = tk.Frame(self, bg=BG)
-        bar.pack(side="bottom", fill="x", padx=self._px(22),
-                 pady=(self._px(8), self._px(6)))
-        buttons = [
-            ("◂ 上一步", self.prev_step, None),
-            ("下一步 ▸", self.manual_next, self._px(8)),
-            ("▶ 自动播放", self.toggle_play, self._px(8)),
-            ("跳到结果 ⇥", self.jump_end, None),
-        ]
-        self.btn_prev = self.btn_next = self.btn_play = self.btn_end = None
-        for text, command, gap in buttons:
-            button = tk.Button(bar, text=text, font=FONT_UI, bd=0, relief="flat",
-                               padx=self._px(16), pady=self._px(6), bg=CARD,
-                               fg=BODY, cursor="hand2", takefocus=0,
-                               highlightthickness=1, highlightbackground=BORDER,
-                               disabledforeground="#B0B0B0",
-                               activebackground=SOFT, activeforeground=TEXT,
-                               command=command)
-            button.pack(side="left", padx=(gap or 0, 0))
-            hover_bind(button, CARD, SOFT)
-            if text.startswith("◂"):
-                self.btn_prev = button
-            elif text.startswith("下一"):
-                self.btn_next = button
-            elif "自动播放" in text:
-                self.btn_play = button
-            else:
-                self.btn_end = button
-        tk.Label(bar, text="提示：← → 键翻页，空格自动播放", font=FONT_SMALL,
-                 bg=BG, fg=MUTED).pack(side="right", pady=(self._px(5), 0))
+        bar.pack(side="bottom", fill="x", padx=px(22), pady=px(12))
+        self.btn_prev = self._action(bar, "‹   上一步", self.prev_step, 100)
+        self.btn_next = self._action(bar, "下一步   ›", self.manual_next, 100)
+        self.btn_play = self._action(bar, "自动播放", self.toggle_play, 110, style="blue")
+        self.btn_end = self._action(bar, "跳到结果", self.jump_end, 94, style="link")
+        for btn in (self.btn_prev, self.btn_next, self.btn_play, self.btn_end):
+            btn.pack(side="left", padx=(0, px(8)))
+        tk.Label(bar, text="←  →  切换步骤      空格  播放 / 暂停", font=FONT_SMALL,
+                 bg=BG, fg=MUTED).pack(side="right")
 
     def _build_result_bar(self):
-        self.result_bar = tk.Frame(self, bg=SOFT, highlightbackground=BORDER,
-                                   highlightthickness=1)
-        self.result_bar.pack(side="bottom", fill="x", padx=self._px(22),
-                             pady=(0, self._px(12)))
-        self.result_label = tk.Label(self.result_bar, text="", font=FONT_UI_BOLD,
-                                     bg=SOFT, fg=BODY, anchor="w", justify="left")
-        self.result_label.pack(side="left", padx=self._px(16), pady=self._px(10))
+        self.result_bar = Panel(self, self._px(13))
+        self.result_bar.pack(side="bottom", fill="x", padx=self._px(22), pady=(0,self._px(14)))
+        self.result_label = tk.Label(self.result_bar, font=FONT_UI_BOLD, anchor="center",
+                                     wraplength=self._px(920), justify="center")
+        self.result_label.pack(padx=self._px(12), pady=self._px(10))
 
-    # ------------------------------------------------------------ 输入
+
+    def _mark_edited(self, *_):
+        if self.solution is None:
+            return
+        self.stop_play()
+        self.solution = None
+        self.canvas.show(None)
+        self.step_title.configure(text="输入操作数")
+        self.expr.configure(text="")
+        self._set_detail("按回车计算，或点击“开始演示”逐步播放。")
+        self.result_bar.color = CARD
+        self.result_bar.repaint()
+        self.result_label.configure(text="等待计算", bg=CARD, fg=MUTED)
+        for btn in self.steps_nav + [self.btn_prev, self.btn_next, self.btn_end, self.btn_play]:
+            btn.paint(active=False, enabled=False)
+
     def _bind_keys(self):
         self.bind("<Left>", lambda e: self._hotkey(self.prev_step))
-        self.bind("<Right>", lambda e: self._hotkey(self.next_step))
+        self.bind("<Right>", lambda e: self._hotkey(self.manual_next))
         self.bind("<space>", lambda e: self._hotkey(self.toggle_play))
         for stepper in (self.stepper_a, self.stepper_b):
             stepper.entry.bind("<Return>", lambda e: self.compute())
@@ -539,12 +581,15 @@ class ComplementApp(tk.Tk):
 
     def _paint_bits(self):
         for value, button in self.bits_buttons.items():
-            self._paint_segment(button, value == self.bits)
+            button.paint(active=value == self.bits)
 
     def _set_op(self, op):
         self.op = op
-        self._paint_segment(self.btn_add, op == OP_ADD)
-        self._paint_segment(self.btn_sub, op == OP_SUB)
+        self.btn_add.paint(active=op == OP_ADD)
+        self.btn_sub.paint(active=op == OP_SUB)
+        if hasattr(self, "canvas"):
+            self.compute()
+
 
     def _sync_ranges(self):
         """位宽变化后更新输入框的取值范围，并夹紧当前值。"""
@@ -568,6 +613,7 @@ class ComplementApp(tk.Tk):
         autoplay=True 时（点“开始演示”）算完立刻自动播放一遍，
         这样即使输入没变、画面和刚才一模一样，点击也有明确的反馈。
         """
+        self.stop_play()
         try:
             a = int(self.a_var.get().strip())
             b = int(self.b_var.get().strip())
@@ -577,11 +623,12 @@ class ComplementApp(tk.Tk):
         try:
             solution = solve(self.bits, self.op, a, b)
         except ComplementError as exc:
+            self._mark_edited()
             messagebox.showwarning("无法计算", str(exc), parent=self)
             return
         self.solution = solution
+        self.btn_play.paint(enabled=True)
         self.index = 0
-        self.stop_play()
         self.refresh()
         if autoplay:
             self.start_play()
@@ -591,82 +638,52 @@ class ComplementApp(tk.Tk):
         if solution is None:
             return
         step = solution.steps[self.index]
-        self.step_title.configure(
-            text="第 {} 步 · {}".format(self.index + 1, step.title))
+        self.step_title.configure(text=step.title)
+        self.steps_nav[2].paint(text="3   求补 B" if solution.operator == OP_ADD else "3   求补 −B")
+        b = f"({solution.b})" if solution.b < 0 else str(solution.b)
+        op = "+" if solution.operator == OP_ADD else "−"
+        self.expr.configure(text=f"{solution.bits} 位     {solution.a} {op} {b}")
         self._set_detail(step.detail)
         self.canvas.show(step)
-        self._draw_dots()
-        self.btn_prev.configure(state="normal" if self.index > 0 else "disabled")
-        self.btn_next.configure(
-            state="normal" if self.index < len(solution.steps) - 1 else "disabled")
-        self.btn_end.configure(
-            state="normal" if self.index < len(solution.steps) - 1 else "disabled")
+        for i, btn in enumerate(self.steps_nav):
+            btn.paint(active=i == self.index, enabled=True)
+        self.btn_prev.paint(enabled=self.index > 0)
+        self.btn_next.paint(enabled=self.index < len(solution.steps)-1)
+        self.btn_end.paint(enabled=self.index < len(solution.steps)-1)
         self._update_result()
+
 
     def _set_detail(self, text):
         self.detail.configure(state="normal")
         self.detail.delete("1.0", "end")
         self.detail.insert("1.0", text)
         self.detail.see("1.0")
-        # 卡片高度跟着内容走（2~6 行），短步骤就不会留一大块空白
-        try:
-            self.update_idletasks()
-            lines = int(self.detail.count("1.0", "end-1c", "displaylines")[0])
-        except (tk.TclError, TypeError, IndexError):
-            lines = 6
-        self.detail.configure(state="disabled",
-                              height=max(2, min(6, lines or 2)))
+        self.detail.configure(state="disabled", height=min(6, text.count("\n")+1))
+        self.detail.after_idle(self._resize_detail)
 
-    def _draw_dots(self):
-        self.dots.delete("all")
-        total = len(self.solution.steps)
-        step_x = self._px(20)
-        for i in range(total):
-            x = self._px(8) + i * step_x
-            if i == self.index:
-                radius, color = self._px(5), PRIMARY
-            elif i < self.index:
-                radius, color = self._px(4), "#9A9A9A"
-            else:
-                radius, color = self._px(4), "#D5D5D5"
-            cy = self._px(7)
-            self.dots.create_oval(x - radius, cy - radius, x + radius, cy + radius,
-                                  fill=color, outline="")
-        self.dots.configure(width=self._px(16) + total * step_x)
+    def _resize_detail(self, event=None):
+        lines = self.detail.count("1.0", "end-1c", "displaylines")
+        height = min(6, (lines[0] if lines else 0) + 1)
+        if int(self.detail["height"]) != height:
+            self.detail.configure(height=height)
 
     def _update_result(self):
-        solution = self.solution
-        lo, hi = value_range(solution.bits)
-        if self.index < solution.reveal_from:
-            self.result_bar.configure(bg=SOFT, highlightbackground=BORDER)
-            self.result_label.configure(
-                bg=SOFT, fg=MUTED,
-                text="运算结果将在第 {} 步揭晓（也可以点“跳到结果”）".format(
-                    solution.reveal_from + 1))
-            return
-
-        expr = "{} {} {}".format(
-            "({})".format(solution.a) if solution.a < 0 else solution.a,
-            "+" if solution.operator == OP_ADD else "−",
-            "({})".format(solution.b) if solution.b < 0 else solution.b)
-        grouped = group_bits(solution.sum_bits)
-        hex_width = max(1, solution.bits // 4)
-        head = "[{}]补 = {} (0x{}) → {} {}".format(
-            expr, grouped,
-            format(int(solution.sum_bits, 2), "0{}X".format(hex_width)),
-            "位串对应" if solution.overflow else "真值",
-            solution.wrap_value)
-        if solution.overflow:
-            tail = "　　⚠ {}：真实结果 {} 超出 {} ~ {}".format(
-                solution.overflow_kind, solution.true_result, lo, hi)
-            self.result_bar.configure(bg=DANGER_BG, highlightbackground="#111111")
-            self.result_label.configure(bg=DANGER_BG, fg=DANGER, text=head + tail)
+        s = self.solution
+        if self.index < s.reveal_from:
+            bg, fg = CARD, MUTED
+            lo, hi = value_range(s.bits)
+            text = f"{s.bits} 位补码范围   {lo} 至 {hi}       ·       第 {s.reveal_from+1} 步显示运算结果"
         else:
-            tail = "　　✓ 未溢出（结果落在 {} ~ {} 之内）".format(lo, hi)
-            self.result_bar.configure(bg=OK_BG, highlightbackground="#CFCFCF")
-            self.result_label.configure(bg=OK_BG, fg=OK, text=head + tail)
+            bg, fg = (DANGER_BG, DANGER) if s.overflow else (OK_BG, OK)
+            code = format(int(s.sum_bits, 2), f"0{s.bits//4}X")
+            text = f"{s.overflow_kind or '未溢出'}     {group_bits(s.sum_bits)}    ·    0x{code}    ·    机器读数 {s.wrap_value}"
+            if s.overflow:
+                text += f"    ·    数学结果 {s.true_result}"
+        self.result_bar.color = bg
+        self.result_bar.repaint()
+        self.result_label.configure(bg=bg, fg=fg, text=text)
 
-    # ------------------------------------------------------------ 翻页
+
     def prev_step(self):
         if self.solution and self.index > 0:
             self.stop_play()
@@ -707,7 +724,7 @@ class ComplementApp(tk.Tk):
             self.index = 0
             self.refresh()
         self.playing = True
-        self.btn_play.configure(text="⏸ 暂停")
+        self.btn_play.paint(text="暂停")
         self._schedule_tick()
 
     def _schedule_tick(self):
@@ -721,14 +738,17 @@ class ComplementApp(tk.Tk):
             self.stop_play()
             return
         self.next_step()
-        self._schedule_tick()
+        if self.index == len(self.solution.steps)-1:
+            self.stop_play()
+        else:
+            self._schedule_tick()
 
     def stop_play(self):
         self.playing = False
         if self._after_id is not None:
             self.after_cancel(self._after_id)
             self._after_id = None
-        self.btn_play.configure(text="▶ 自动播放")
+        self.btn_play.paint(text="自动播放")
 
 
 def main():

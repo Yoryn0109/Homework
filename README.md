@@ -2,40 +2,30 @@
 
 > 计算机导论综合实验 · 选题：**补码加减法运算模拟器**（重点展示「求补过程」与「溢出判断」）
 
-一个用来讲清「计算机为什么用补码、减法怎么变成加法、溢出到底怎么判」的桌面演示程序。
-输入两个整数，程序会把整道题拆成 6 个步骤，一步一步画在黑板上：原码 → 反码 → 补码、
-减法取负、竖式逐列相加、三种溢出判断、结果还原成真值。
+输入两个十进制整数，选择位宽和加减法，程序会逐步展示求补、竖式进位、溢出判断和结果还原。
 
-只用 Python 标准库（`tkinter`），**不需要安装任何第三方依赖**。
+[需求与设计文档](Project_Requirements_and_Design.md) · [验收用例](Project_Requirements_and_Design.md#验收用例) · [团队分工](#团队分工)
 
 ## 快速开始
 
-环境要求：Python 3.8 及以上（Windows / macOS / Linux 均可，Windows 自带 tkinter）。
+准备 Python 3.8 或更高版本和带图形桌面的运行环境。程序使用标准库 Tkinter，无需通过 pip 安装第三方包。运行 `python -m tkinter`，如果弹出测试窗口，关闭它后即可继续。macOS 或 Linux 上若使用 `python3`，请相应替换下文的 `python`。
+
+使用 Git 下载项目时，在终端依次执行以下命令。
 
 ```bash
 git clone https://github.com/Yoryn0109/Homework.git
 cd Homework
 python main.py
-# 1. 克隆仓库
-git clone <你的仓库地址>
-cd 补码加减法运算模拟器
-
-# 2. 直接运行，无需 pip install
-python main.py
 ```
 
-也可以从 `src/ui/app.py` 直接启动：
+也可以[下载主分支 ZIP](https://github.com/Yoryn0109/Homework/archive/refs/heads/main.zip) 并解压。已有项目文件时，在包含 `main.py` 的目录执行 `python main.py` 即可。Windows 用户也可以双击 `run.bat`。
 
-```bash
-python src/ui/app.py
-```
+### 第一次演示
 
-**Windows 上更省事：直接双击 `run.bat`。**
-它会自动找电脑上的 Python（并跳过微软商店的占位程序），找不到会明确提示怎么装。
-
-> 如果双击 `main.py` 或输入 `python` 后弹出了应用商店，说明这台电脑**还没装 Python**，
-> 只有 Windows 自带的占位程序。到 <https://www.python.org/downloads/> 装一个，
-> 安装第一步记得勾选 **Add python.exe to PATH**。
+1. 点击窗口右上角的「正溢出」示例，程序会载入 8 位加法 100 + 60。点击「开始演示」或直接选择步骤。
+2. 在第 4 步观察竖式。两个正数相加得到 `1010 0000`，符号位变成了 1。
+3. 在第 5 步核对三种方法是否都判定溢出。第 6 步对照数学结果 **160** 和 8 位有符号读数 **−96**。
+4. 切换到 **16 位**，用相同输入再演示一次。此时结果为 160，未溢出。
 
 ## 界面预览
 
@@ -68,11 +58,11 @@ python src/ui/app.py
 
 ## 功能
 
-- **逐位可视化**：黑白配色，每个位都是一格——符号位浅灰描黑边、取反的位深灰、结果行反白（黑底白字）
+- **逐位可视化**：蓝色标出符号位，橙色突出需要观察的位和进位，绿色表示结果行。底栏用文字区分正常结果和溢出
 - **一键演示**：点「开始演示」重新计算并自动从第 1 步播到第 6 步（每步停 1.8 秒，可随时暂停）
-- **分步讲解**：上一步 / 下一步 / 自动播放 / 跳到结果，也支持 `←` `→` 方向键和空格
+- **分步讲解**：点击步骤名称可直接跳转，也支持 `←` `→` 方向键和空格
 - **高分屏清晰**：已声明 DPI 感知并按系统缩放比例重算尺寸，150% 缩放下也不会被系统拉伸发虚
-- **任意组合**：位宽 4 / 8 / 16 / 32 位，加法或减法，操作数可以是任意范围内的正负数
+- **位宽与运算**：位宽 4 / 8 / 16 / 32 位，加法或减法，操作数须在所选位宽的表示范围内，减数限制见下文
 - **边界情况有说法**：最小负数 `-2^(n-1)` 为什么只能用补码表示；`B = -2^(n-1)` 时 `[−B]补` 不存在
 
 ## 项目结构
@@ -89,6 +79,7 @@ python src/ui/app.py
 ├── tests/
 │   └── test_complement.py       # 单元测试：4 位穷举 + 1500 组随机 8 位验证
 ├── docs/                        # README 用的截图
+├── Project_Requirements_and_Design.md  # 需求、设计与验收用例
 ├── README.md                    # 本文件（仓库首页）
 ├── LICENSE                      # MIT 协议
 └── .gitignore / .gitattributes
@@ -110,10 +101,11 @@ python -m unittest discover -s tests -v
 
 | 现象 | 原因与处理 |
 | --- | --- |
-| 双击 `main.py` / 输入 `python` 弹出应用商店，或什么都不发生 | 电脑没装 Python，只有微软商店的占位程序。装好 Python 并勾选 *Add python.exe to PATH* 即可；之后可以双击 `run.bat` |
-| 双击 `run.bat` 一闪而过 | 用 `cmd` 手动运行一次看报错；多半还是没装 Python，窗口会停住并给出安装提示 |
+| 启动时提示缺少 tkinter | Windows 可在 Python 安装程序中启用 Tcl/Tk，Linux 可安装发行版提供的 Python Tk 包，再用 `python -m tkinter` 验证 |
+| 输入 `python` 后弹出 Microsoft Store | 先尝试 `py -3 main.py`。若未安装 Python，请从 [Python 官网](https://www.python.org/downloads/) 安装，并启用 PATH 选项后重新打开终端。 |
+| 双击 `run.bat` 后窗口关闭 | 在项目目录打开终端，执行 `python main.py` 查看错误信息。 |
 | 高分辨率屏幕上文字发虚 | 程序已声明 DPI 感知，会按系统缩放比例绘制；若仍发虚，检查是否为显卡缩放或远程桌面 |
-| 4 位/8 位下输入的数值被自动改掉 | 输入超出当前位宽的表示范围时会被夹到边界值，换更大的位宽即可 |
+| 4 位/8 位下输入的数值被自动改掉 | 缩小位宽时，超出范围的数会调整到最近的边界。换回较大位宽后需重新输入原值 |
 
 ## 已知边界
 
@@ -123,17 +115,30 @@ python -m unittest discover -s tests -v
 
 ## 团队分工
 
-| 成员 | 学号 | 负责内容 | 分支 | 工作量 |
-| --- | --- | --- | --- | --- |
-| 袁一 | | **主体实现 + 统筹**：`src/core/complement.py` 全部算法、`src/ui/app.py` 的界面与交互主体、程序集成与调试；仓库初始化、分支规范、PR 审核合并 | `main` / `feature/core` | 45% |
-| 刘德昭 | | **算法复核 + 测试补充**：逐条核对求补/三种溢出判断，补充边界用例（`-128`、32 位、减法越界） | `feature/test-core` | 10% |
-| 范奥松 | | **界面打磨 + 素材**：间距/配色/文案走查，生成 README 截图与演示录屏 | `feature/ui-polish` | 10% |
-| 董珏宏 | | **验收与 AI 记录**：逐步骤手工验收并记录 bug 与修复过程，整理 `AI_Prompts_Log.md` | `feature/qa` | 12% |
-| 马炜程 | | **文档合稿 + README**：需求文档排版统一与合稿，README 完善（安装/运行/常见问题） | `docs/requirements` | 11% |
-| 周志韬 | | **演示与评审材料**：撰写文档第 6 章「分工与计划」 | `docs/demo` | 12% |
+各阶段的交付内容见[分工与计划](Project_Requirements_and_Design.md#六分工与计划)。
 
-> 主体代码由组长 袁一 完成，其余成员以「复核 + 补充 + 打磨 + 文档」的方式参与，
-> 但**每人都有独立分支和至少一次 PR**，保证提交记录与协作流程可追溯。
+| 成员 | 工作分支 | 负责内容 |
+| --- | --- | --- |
+| 袁一 | `feature/core`、`main` | 主持算法与界面开发，复核边界测试，核对第 6 章并准备课堂演示、Git 协作讲解与 AI 调试心得。核实教师意见，审查 PR，整理冲突解决记录，复测并提交作业。 |
+| 范奥松 | `feature/ui-polish`、`feature/ui` | 检查不同位宽下的界面布局和截图，整理演示素材。 |
+| 马炜程 | `docs/requirements` | 汇总需求与设计文档，维护 README 的运行指南、常见问题和图片链接。 |
+| 董珏宏 | `feature/qa` | 对照设计文档第 4 章验收功能与边界行为，记录问题及修复过程，整理 `AI_Prompts_Log.md`。 |
+| 刘德昭 | `feature/test-core` | 核心算法注释修订，涵盖逐位取反和加一操作。 |
+| 周志韬 | `docs/demo` | README 快速开始指南中的仓库克隆与程序启动命令。 |
+
+各成员沿用已有工作分支，新分支从最新的 `main` 创建。修改后向 `main` 发起 PR，由袁一审查合并。
+
+### 历史贡献与提交记录
+
+| 成员 | 分支 | 贡献内容 |
+| --- | --- | --- |
+| 袁一 | `main` | 实现补码算法与桌面界面，修复[开始演示按钮](https://github.com/Yoryn0109/Homework/commit/f5f81f9)，更新[界面配色、截图和启动脚本](https://github.com/Yoryn0109/Homework/commit/8d5a37a)。 |
+| 刘德昭 | `feature/test-core` | 修订核心模块中逐位取反和加一操作的中文注释，见 [PR #7](https://github.com/Yoryn0109/Homework/pull/7)。 |
+| 周志韬 | `docs/demo` | 补充 README 中克隆仓库、进入项目目录和启动程序的命令，见 [PR #6](https://github.com/Yoryn0109/Homework/pull/6)。 |
+| 范奥松 | `feature/ui` | 补充界面分块与绘制坐标说明，见 [PR #9](https://github.com/Yoryn0109/Homework/pull/9)。 |
+| 马炜程 | `docs/requirements` | 汇总需求与设计文档，补充安装、运行和常见问题说明，见 [PR #10](https://github.com/Yoryn0109/Homework/pull/10)。 |
+
+[查看分支](https://github.com/Yoryn0109/Homework/branches) · [查看全部 PR](https://github.com/Yoryn0109/Homework/pulls?q=is%3Apr) · [查看主分支提交历史](https://github.com/Yoryn0109/Homework/commits/main/)
 
 ## 开源协议
 

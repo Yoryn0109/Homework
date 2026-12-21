@@ -6,7 +6,7 @@
     3. 补码加法、减法的竖式逐列运算，以及三种溢出判断方法
        （符号位法、双符号位法、进位异或法）。
 
-界面层（src/ui/app.py）只负责把这里产出的 Step 对象画成图形，
+界面层（src/ui/app.py）只负责把此处产出的 Step 对象画成图形，
 所以算法完全可以脱离界面单独测试（见 tests/test_complement.py）。
 """
 
@@ -107,7 +107,7 @@ def ones_complement(value: int, bits: int) -> Optional[str]:
 
 
 def invert_bits(bits_str: str) -> str:
-    """逐位取反（0→1，1→0），符号位也一起取反。"""
+    """逐位取反（0→1，1→0），符号位也一并取反。"""
     return "".join("1" if ch == "0" else "0" for ch in bits_str)
 
 
@@ -122,7 +122,7 @@ def increment_bits(bits_str: str) -> Tuple[str, bool]:
 def negate_bits(bits_str: str) -> Tuple[str, str]:
     """求补码的相反数：逐位取反后末位加 1。
 
-    返回 (取反结果, 取反加一结果)。这是“减法变加法”的关键一步。
+    返回 (取反结果, 取反加1结果)。这是“减法变加法”的关键一步。
     """
     inverted = invert_bits(bits_str)
     incremented, _ = increment_bits(inverted)
