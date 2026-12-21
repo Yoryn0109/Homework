@@ -375,7 +375,7 @@ class ComplementApp(tk.Tk):
             pass
 
 
-        self.title("补码加减运算模拟器")
+        self.title("计算机导论&补码加减运算模拟器")
         # 小屏幕（1366×768 一类）上不要让窗口超出屏幕
         width = min(self._px(1080), self.winfo_screenwidth() - self._px(24))
         height = min(self._px(760), self.winfo_screenheight() - self._px(80))
