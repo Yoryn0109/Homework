@@ -121,6 +121,49 @@ n 位补码的最高位权值为 −2^(n−1)，其余各位按正权展开。�
 
 ### Git 冲突处理记录
 
+#### 一、窗口标题的代码冲突
+
+2026 年 12 月 22 日，袁一和范奥松分别修改了 [`src/ui/app.py` 中的窗口标题](https://github.com/Yoryn0109/Homework/blob/ffc4606f61a48fbc7f3cc22ce90cf86e2908ea6a/src/ui/app.py#L378)。两个分支从同一版本出发，对同一行给出了不同的替换内容。Git 无法自动选择标题，合并暂停。
+
+| 版本 | 提交 | 窗口标题 |
+| --- | --- | --- |
+| 共同祖先 | `c83e1de` | 补码加减法运算模拟器 &#124; 计算机导论综合实验 |
+| 范奥松的 `feature/ui-polish` | [`1a5878e`](https://github.com/Yoryn0109/Homework/commit/1a5878eed69aa98c628cb34eba89e43d0f46779b) | 补码运算模拟器 |
+| 袁一的 `main` | [`cab58fd`](https://github.com/Yoryn0109/Homework/commit/cab58fd07025c086cd7e820c0eeb3c1706ecddf6) | 模拟补码加减法运算 |
+
+**触发与定位。** 范奥松在 `feature/ui-polish` 上执行 `git pull --no-rebase origin main`。终端报告 `CONFLICT (content): Merge conflict in src/ui/app.py`。在 VS Code 第 377 至 381 行，绿色区域是当前分支的修改，蓝色区域是主分支传入的修改。
+
+![VS Code 中两种窗口标题和终端报告的内容冲突](docs/git-title-conflict.jpg)
+
+图 3　冲突现场。下方摘录保留两种标题，末行提交号缩写为前七位。
+
+> ```text
+> <<<<<<< HEAD
+>         self.title("补码运算模拟器")
+> =======
+>         self.title("模拟补码加减法运算")
+> >>>>>>> cab58fd
+> ```
+
+**手动处理。** 如果直接保留两次 `self.title()` 调用，第二次调用会覆盖第一次。最终方案保留“模拟器”这一名称，同时明确演示的是“加减运算”。提交记录可分为两步核对。
+
+1. 范奥松移除冲突标记，保留一条 `self.title("补码加减运算模拟器")`。合并提交 [`b0f7dd6`](https://github.com/Yoryn0109/Homework/commit/b0f7dd67c04438deb590394702bfc997e4a77a79) 的两个父提交分别为 `1a5878e` 和 `cab58fd`。
+2. 范奥松在 [`74304a5`](https://github.com/Yoryn0109/Homework/commit/74304a52e53c28d7dcd8860f8b2ffe977b9c19cf) 补充课程名。袁一将 [PR #18](https://github.com/Yoryn0109/Homework/pull/18) 合并到远程 `main`，合并提交为 [`ffc4606`](https://github.com/Yoryn0109/Homework/commit/ffc4606f61a48fbc7f3cc22ce90cf86e2908ea6a)。主分支最终保留以下代码。
+
+```python
+self.title("计算机导论&补码加减运算模拟器")
+```
+
+**合并后复测。** 在 `ffc4606` 上启动 Tkinter 窗口，读取标题并与上方字符串比对。再运行 8 位正溢出示例和全套自动化测试。
+
+| 检查项 | 实际结果 |
+| --- | --- |
+| 窗口与源码 | 窗口正常启动，标题完全一致，`app.py` 未残留冲突标记 |
+| 8 位加法 100 + 60 | 显示正溢出，位串 `1010 0000`，机器读数 −96，数学结果 160 |
+| `python -B -m unittest discover -s tests` | 22 项通过，包含算法、界面与验收测试 |
+
+#### 二、界面截图的二进制冲突
+
 将本地 `main` 变基到 [PR #13](https://github.com/Yoryn0109/Homework/pull/13) 的合并提交 `dd8a2e0` 时，Git 在重放本地提交 `a79c49a` 时暂停。主分支删除了四张界面截图，本地提交则更新了同一路径的图片。README 和本设计文档仍引用这些文件，因此保留本地新版。
 
 | 文件（位于 `docs/`） | 页面内容 | 保留的图片尺寸 |

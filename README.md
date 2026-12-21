@@ -115,7 +115,7 @@ python -m unittest discover -s tests -v
 
 ## 团队分工
 
-各阶段的交付内容见[分工与计划](Project_Requirements_and_Design.md#六分工与计划)。四张界面截图的恢复过程见 [Git 冲突处理记录](Project_Requirements_and_Design.md#git-冲突处理记录)。
+各阶段的交付内容见[分工与计划](Project_Requirements_and_Design.md#六分工与计划)。[Git 冲突处理记录](Project_Requirements_and_Design.md#git-冲突处理记录)包含窗口标题的 [VS Code 冲突截图](docs/git-title-conflict.jpg)、[PR #18](https://github.com/Yoryn0109/Homework/pull/18) 的合并与复测结果，以及四张界面截图的恢复过程。
 
 | 成员 | 工作分支 | 负责内容 |
 | --- | --- | --- |
@@ -137,6 +137,9 @@ python -m unittest discover -s tests -v
 | 周志韬 | `docs/demo` | 补充 README 中克隆仓库、进入项目目录和启动程序的命令，见 [PR #6](https://github.com/Yoryn0109/Homework/pull/6)。 |
 | 范奥松 | `feature/ui` | 补充界面分块与绘制坐标说明，见 [PR #9](https://github.com/Yoryn0109/Homework/pull/9)。 |
 | 马炜程 | `docs/requirements` | 汇总需求与设计文档，补充安装、运行和常见问题说明，见 [PR #10](https://github.com/Yoryn0109/Homework/pull/10)。 |
+| 范奥松 | `feature/ui-polish` | 优化界面并补充界面测试与截图，见 [PR #16](https://github.com/Yoryn0109/Homework/pull/16)。 |
+| 董珏宏 | `feature/qa` | 提交 [AI 编程日志](AI_Prompts_Log.md)、[验收报告](docs/QA_Report.md)、实拍截图和验收测试，见 [PR #17](https://github.com/Yoryn0109/Homework/pull/17)。 |
+| 袁一、范奥松 | `main`、`feature/ui-polish` | 分别修改窗口标题，范奥松在功能分支解决冲突，袁一通过 [PR #18](https://github.com/Yoryn0109/Homework/pull/18) 合并到主分支。 |
 
 [查看分支](https://github.com/Yoryn0109/Homework/branches) · [查看全部 PR](https://github.com/Yoryn0109/Homework/pulls?q=is%3Apr) · [查看主分支提交历史](https://github.com/Yoryn0109/Homework/commits/main/)
 
