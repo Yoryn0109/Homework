@@ -138,3 +138,22 @@ python -m unittest discover -s tests -v
 ## 开源协议
 
 本项目基于 [MIT License](LICENSE) 开源，欢迎参考与改进。
+## 安装
+
+1. 安装 Python 3.8 或更高版本
+2. 克隆仓库：git clone 你的仓库地址
+3. 进入目录：cd Homework
+
+## 运行
+
+在命令行执行：
+
+python main.py
+
+## 常见问题
+
+**Q：提示找不到模块？**
+A：确认已安装 Python 并加入 PATH。
+
+**Q：界面显示异常？**
+A：检查 Python 版本，建议使用 3.8 以上。
